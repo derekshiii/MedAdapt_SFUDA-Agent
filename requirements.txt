@@ -1,0 +1,19 @@
+# Core agent environment.
+# Tested with Python 3.10/3.12 and the versions noted below.
+openai>=1.0                 # tested with 2.1.0
+numpy>=1.23                 # tested with 1.23.5
+nibabel>=5.0                # tested with 5.3.2
+scipy>=1.10                 # tested with 1.15.3
+pillow>=10.0                # tested with 11.3.0
+opencv-python>=4.8          # tested with 4.12.0.88
+tqdm>=4.66                  # tested with 4.67.1
+torch>=2.0                  # tested with 2.6.0+cu124; install the wheel matching your CUDA
+hydra-core>=1.3             # used by the BiomedParse 3D worker
+
+# Optional: SOCKS proxy support for the VLM endpoint.
+# httpx[socks]
+
+# Backend repositories and their dependencies are installed separately:
+# - BiomedParse 3D / native RGB BiomedParse 2D
+# - SAM3
+# - nnUNet v2

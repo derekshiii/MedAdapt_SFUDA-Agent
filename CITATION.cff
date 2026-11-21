@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use PARDA, please cite the paper below."
+title: "PARDA: A Perceive-Act-Reflect-Distill Agent for Source-Free Unsupervised Domain Adaptation"
+authors:
+  - family-names: Shi
+    given-names: Yulong
+  - family-names: Li
+    given-names: Shijie
+  - family-names: Li
+    given-names: Ziyi
+  - family-names: Qi
+    given-names: Lin
+  - family-names: Qi
+    given-names: Shouliang
+  - family-names: Liu
+    given-names: Ting
+  - family-names: Qian
+    given-names: Wei
+version: 1.0.0
+date-released: 2026-10-27
+license: MIT
+repository-code: "https://github.com/derekshiii/PARDA-SFUDA-Agent"
+abstract: "PARDA is a closed-loop Perceive-Act-Reflect-Distill agent for source-free unsupervised domain adaptation in medical image segmentation."
+preferred-citation:
+  type: article
+  title: "PARDA: A Perceive-Act-Reflect-Distill Agent for Source-Free Unsupervised Domain Adaptation"
+  authors:
+    - family-names: Shi
+      given-names: Yulong
+    - family-names: Li
+      given-names: Shijie
+    - family-names: Li
+      given-names: Ziyi
+    - family-names: Qi
+      given-names: Lin
+    - family-names: Qi
+      given-names: Shouliang
+    - family-names: Liu
+      given-names: Ting
+    - family-names: Qian
+      given-names: Wei
+  year: 2026
+  journal: "IEEE Transactions on Medical Imaging"

@@ -1,0 +1,66 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.cache/
+.venv/
+venv/
+
+# Local editor settings
+.idea/
+.vscode/
+.DS_Store
+
+# Local credentials and machine configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials*.json
+secrets/
+
+# Reproduction harness and tests are local-only and must not be published.
+/reproduce/
+/tests/
+
+# Generated runs, datasets, model weights, and backend repositories
+/Agent-Result/
+/nnUNet_raw/
+/nnUNet_preprocessed/
+/nnUNet_results/
+/checkpoints/
+/BiomedParse/
+/BiomedParsev2/
+/sam3/
+/test_zoom_sam3_temp/
+/ZOOM_ROI_Output/
+*.log
+*.nii
+*.nii.gz
+*.dcm
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Local release materials not part of the public tree
+/PARDA.pdf
+/Paper/
+/Figures/
+/verification/
+/docs/
+Detail_Illustration.png
+Readme.md
+readme.md
+Toolbox_Origin/
+BiomedParse_inference.py
+Clean_*.py
+test_toolbox_new_features.py
