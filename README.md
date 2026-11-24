@@ -1,78 +1,93 @@
-# PARDA: Perceive–Act–Reflect–Distill
+# PARDA: A Perceive–Act–Reflect–Distill Agent for Source-Free Unsupervised Domain Adaptation
 
-PARDA is an agent framework for **source-free unsupervised domain adaptation (SFUDA)** in medical image segmentation. It uses unlabeled target images, organ names, frozen segmentation foundation models, a vision-language model (VLM), and a pretrained source checkpoint to build a curated target dataset and train an adapted nnUNet student.
+PARDA is an agent framework for **source-free unsupervised domain adaptation (SFUDA)** in medical image segmentation. It combines unlabeled target images, organ names, frozen segmentation foundation models, a vision-language model (VLM), and a pretrained source checkpoint to curate a target dataset and train an adapted nnUNet student.
 
-Target ground-truth masks are not required or read during adaptation. The implementation supports 3D NIfTI volumes and 2D PNG images, including native RGB inputs.
+**Paper:** *IEEE Transactions on Medical Imaging*, 2026. DOI: [10.1109/TMI.2026.3744091](https://doi.org/10.1109/TMI.2026.3744091).
 
-This repository implements the method in *PARDA: A Perceive–Act–Reflect–Distill Agent for Source-Free Unsupervised Domain Adaptation* (IEEE Transactions on Medical Imaging, manuscript under review).
+![Figure 3. Detailed illustration of PARDA.](Figure3_Detail_Illustration.png)
+
+*Figure 3: (a) PARDA obtains reliable pseudo-labels by automating Perception, Action, and Reflection, then uses them to build a target-domain dataset for knowledge distillation. (b) Perception criteria used to analyze target-domain characteristics. (c) Reflection criteria used to evaluate pseudo-label reliability.*
+
 
 ## Method
 
 1. **Perceive:** inspect target images, identify domain characteristics, construct organ prompts, and select a pseudo-labeling strategy and preprocessing settings.
-2. **Act:** generate pseudo-labels with BiomedParse, or with the BiomedParse + SAM3 dual-expert strategy selected by Perception. For the dual-expert strategy, the mean 3D Dice between the two predictions is used as the agreement indicator: agreement at or above 0.5 triggers union fusion, otherwise the BiomedParse prediction is kept. This Dice-based agreement implements the consensus indicator used in the paper.
-3. **Reflect:** assess anatomical plausibility, boundary precision, morphological consistency, and false positives. Each criterion receives an explanation and a score from 1 to 10. Rejected samples undergo tool-based refinement and reassessment, with at most five attempts per sample.
+2. **Act:** generate pseudo-labels with BiomedParse or with the BiomedParse + SAM3 dual-expert strategy selected by Perception.
+3. **Reflect:** assess anatomical plausibility, boundary precision, morphological consistency, and false positives. Each criterion receives an explanation and a score from 1 to 10. Rejected samples undergo tool-based refinement and reassessment, with at most five refinement attempts after the initial assessment.
 4. **Distill:** retain accepted image–label pairs and fine-tune an nnUNet student initialized from the complete source network, including its segmentation heads.
 
-Reflection uses two decisions: `ACCEPT` and `REJECT`. Acceptance follows the VLM rubric rather than a weighted score cutoff. Each rejected sample continues until acceptance or exhaustion of its refinement budget, independently of the dataset's overall rejection rate.
+Reflection uses `ACCEPT` and `REJECT` decisions. Each rejected sample continues until acceptance or exhaustion of its refinement budget, independently of the dataset's overall rejection rate.
 
 | Refinement tool | Operation |
 |---|---|
-| `ZoomSAM3` | Crop label regions with a 10-pixel margin, re-segment with SAM3, and restore the masks to their original coordinates. |
-| `CLAHE` | Enhance local contrast and re-segment with SAM3 using the current label's boxes and organ prompts. |
-| `TopologyCleaner` | Remove unwanted connected components according to the expected component counts. |
+| `ZoomSAM3` | Crop label regions with a margin, re-segment with SAM3, and restore masks to their original coordinates. |
+| `CLAHE` | Enhance local contrast and re-segment with SAM3 using the current labels and organ prompts. |
+| `TopologyCleaner` | Remove unwanted connected components according to expected component counts. |
 | `SymmetryChecker` | Use paired organs to construct a contralateral region prior and re-segment the incomplete side with SAM3. |
 
-Refinement preserves unprocessed classes and keeps the input label when an operation fails or returns nothing for a class, so a failed re-segmentation cannot erase an existing pseudo-label. Reflection reassesses the result after each attempt. Symmetry refinement uses an estimated body midline and mirrored regions; oblique or strongly asymmetric anatomy may require more accurate registration.
+Refinement preserves unprocessed classes and keeps the input label when an operation fails or returns nothing for a class. Reflection reassesses the result after each attempt.
 
 ## Repository layout
 
 | File | Purpose |
 |---|---|
-| [Agent_Base.py](Agent_Base.py) | CLI entry point and orchestration of the four stages |
+| [Agent_Base.py](Agent_Base.py) | CLI entry point and four-stage orchestration |
 | [Perception.py](Perception.py) | Domain analysis, organ prompts, and adaptation plans |
-| [Action.py](Action.py) | Segmentation strategy execution, dataset construction, and refinement |
-| [Reflection.py](Reflection.py) | Pseudo-label assessment and refinement recommendations |
+| [Action.py](Action.py) | Pseudo-label generation, dataset construction, and refinement |
+| [Reflection.py](Reflection.py) | Pseudo-label assessment and refinement planning |
 | [Prompts.py](Prompts.py) | Perception and Reflection prompt templates |
 | [Toolbox.py](Toolbox.py) | Segmentation wrappers and refinement tools |
-| [nnUNet2BiomedParse.py](nnUNet2BiomedParse.py) | Image conversion for BiomedParse without target labels |
+| [nnUNet2BiomedParse.py](nnUNet2BiomedParse.py) | Target-image conversion for BiomedParse |
 | [Knowledge_Distillation.py](Knowledge_Distillation.py) | nnUNet preprocessing and training orchestration |
-| [train_student.py](train_student.py) | Source initialization and the 300-epoch student training budget |
-| [scripts/evaluate.py](scripts/evaluate.py) | Dice and average surface distance (ASD) evaluation |
-| [requirements.txt](requirements.txt) | Core agent dependencies |
-| [.env.example](.env.example) | Backend and endpoint configuration template |
+| [train_student.py](train_student.py) | Full source-network initialization and the 300-epoch student budget |
+| [scripts/evaluate.py](scripts/evaluate.py) | Dice and average surface distance evaluation |
+| [requirements.txt](requirements.txt) | Core Python dependencies |
+| [.env.example](.env.example) | Endpoint and backend configuration template |
+| [CITATION.cff](CITATION.cff) | Citation metadata |
+| [LICENSE](LICENSE) | MIT license |
 
-## Setup
+## Installation
 
-Run the agent in a Python environment compatible with the BiomedParse 3D backend and CUDA-enabled PyTorch. Python 3.10 and 3.12 are tested.
+Use a Python 3.10 or 3.12 environment compatible with the BiomedParse 3D backend and a CUDA-enabled PyTorch installation.
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Install a PyTorch wheel matching your CUDA version separately if needed. Install BiomedParse 3D, native RGB BiomedParse for PNG inputs, SAM3, and nnUNet v2 with their respective dependencies and model checkpoints. SAM3 and RGB BiomedParse run in separate Python environments; nnUNet can also use a separate environment through `--nnunet-env`. If your endpoint connection uses a SOCKS proxy, install `httpx[socks]` in the agent environment.
+Install a PyTorch wheel matching your CUDA version separately if needed. The following components are external dependencies and are not vendored by this repository:
 
-**Configure backend paths through environment variables before running.** Copy [.env.example](.env.example) to `.env.local`, edit the paths and endpoint, then load it in the shell that launches the agent. Subprocesses inherit these settings.
+- BiomedParse 3D for NIfTI inputs;
+- native RGB BiomedParse for PNG inputs;
+- SAM3 for dual-expert inference and refinement;
+- nnUNet v2 for preprocessing, training, and inference.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `OPENAI_API_KEY` | VLM endpoint API key | Required |
-| `OPENAI_BASE_URL` | OpenAI-compatible base URL, including `/v1` | Required unless `--base-url` is passed |
-| `OPENAI_MODEL` | Default VLM model name | `Qwen3-VL-32B-Instruct` |
-| `BIOMEDPARSE3D_ROOT` | BiomedParse 3D repository | `BiomedParsev2/` under this repository |
-| `BIOMEDPARSE2D_ROOT` | Native RGB BiomedParse repository | `BiomedParse/` under this repository |
-| `BIOMEDPARSE2D_PYTHON` | RGB BiomedParse Python executable | Current Python executable |
-| `BIOMEDPARSE2D_CHECKPOINT` | Native RGB 2D checkpoint | `biomedparse_v1.pt` under `BIOMEDPARSE2D_ROOT` |
-| `SAM3_ROOT` | SAM3 repository | `sam3/` under this repository |
-| `SAM3_PYTHON` | SAM3 Python executable | Current Python executable |
-| `nnUNet_raw` | Writable nnUNet raw data directory | Required for distillation |
-| `nnUNet_preprocessed` | nnUNet preprocessed directory | Required for distillation |
-| `nnUNet_results` | nnUNet training results directory | Required for distillation |
+SAM3 and native RGB BiomedParse run in separate Python environments. nnUNet can also use a separate environment through `--nnunet-env`. Use backend revisions compatible with the supplied checkpoints; this release does not pin their versions. If your VLM endpoint uses a SOCKS proxy, install `httpx[socks]` in the agent environment.
+
+### Environment configuration
+
+Copy [.env.example](.env.example) to `.env.local`, edit the paths and endpoint, and load it in the shell that launches the agent. `.env.local` is ignored by Git and must not be committed.
 
 ```bash
+cp .env.example .env.local
 source .env.local
 ```
 
-The endpoint must support image inputs and the OpenAI-compatible Chat Completions API. `nnUNet_raw` is writable because the agent creates a separate adaptation dataset there. Weights, datasets, and backend environments are supplied separately.
+| Variable | Purpose |
+|---|---|
+| `OPENAI_API_KEY` | VLM endpoint API key; required |
+| `OPENAI_BASE_URL` | OpenAI-compatible base URL, including `/v1`; required unless `--base-url` is passed |
+| `OPENAI_MODEL` | VLM model name; code default is `Qwen3-VL-32B-Instruct` |
+| `BIOMEDPARSE3D_ROOT` | BiomedParse 3D repository; required for NIfTI inference |
+| `BIOMEDPARSE2D_ROOT` | Native RGB BiomedParse repository; required for PNG inference |
+| `BIOMEDPARSE2D_PYTHON` | RGB BiomedParse Python executable |
+| `BIOMEDPARSE2D_CHECKPOINT` | Native RGB 2D checkpoint |
+| `SAM3_ROOT` | SAM3 repository; required for dual-expert inference and refinement |
+| `SAM3_PYTHON` | SAM3 Python executable |
+| `nnUNet_raw` | Writable nnUNet raw directory; set explicitly so outputs are not written beside the target data |
+| `nnUNet_preprocessed` | Writable nnUNet preprocessed directory; required for distillation |
+| `nnUNet_results` | Writable nnUNet results directory; required for distillation |
+
+The VLM endpoint must support image inputs and the OpenAI-compatible Chat Completions API. Subprocesses inherit the exported environment variables.
 
 ## Target data
 
@@ -97,9 +112,11 @@ Example `dataset.json` for single-modality CT with three target organs:
 }
 ```
 
-`labels` defines class names and IDs; a `labelsTr` directory is unnecessary. For NIfTI inputs, supply the selected modality as channel `_0000`. For PNG inputs, use `case001_0000.png`, set `file_ending` to `.png`, and describe the image channels correctly in `channel_names` (for RGB, `{"0": "R", "1": "G", "2": "B"}`). PNG images retain their color through inference, refinement, and student dataset construction.
+`labels` defines class names and IDs; a `labelsTr` directory is unnecessary. For NIfTI inputs, supply the selected modality as channel `_0000`. For PNG inputs, use `case001_0000.png`, set `file_ending` to `.png`, and describe the channels correctly in `channel_names`, for example `{"0": "R", "1": "G", "2": "B"}` for RGB.
 
-For distillation, source and target input channel counts, class IDs, and class meanings must match. List `--targets` in the source label order; the prompt-to-label mapping is validated against `dataset.json` before inference, for both NIfTI and PNG inputs. The caller supplies the paper's 8:2 train/test split; the pipeline adapts only `imagesTr` and does not create or access a held-out test split.
+For distillation, source and target channel counts and label IDs must match. List `--targets` in the source label order. The prompt-to-label mapping is validated against the target `dataset.json`, but class-name semantics are not compared with the source checkpoint; the caller must ensure that each ID has the same meaning in both datasets.
+
+The caller supplies the train/test split. The agent adapts only `imagesTr` and does not create or access a held-out test split. For paper-level experiments, use the split specified by the paper.
 
 ## Run
 
@@ -115,15 +132,18 @@ python Agent_Base.py \
   --gpus 0
 ```
 
-- `--model` selects the VLM model name or endpoint alias; it defaults to `OPENAI_MODEL`, or `Qwen3-VL-32B-Instruct` if unset.
-- `--base-url` overrides `OPENAI_BASE_URL`.
-- `--vlm-max-tokens` sets the output budget for each Perception and Reflection call. The paper's protocol uses 4096, which is the default. Reasoning models spend part of that budget on a hidden chain of thought before the answer, so 4096 can return an empty answer and every sample then fails assessment; raise this budget (or select a model that answers directly) for such endpoints.
-- `--disable-thinking` sends `chat_template_kwargs.enable_thinking=false` to the VLM endpoint. It is intended for locally served Qwen models, which otherwise emit a long chain of thought and can exhaust the answer budget.
-- `--skip-distillation` runs pseudo-label generation and the complete reflection/refinement loop without training a student; `--source-checkpoint` is then optional.
-- `--biomedparse-checkpoint` specifies the 3D checkpoint. Set `BIOMEDPARSE2D_CHECKPOINT` for the native RGB 2D checkpoint.
-- `--nnunet-env` selects the nnUNet environment directory; if omitted, training uses executables from the current environment.
+Key options:
 
-For a pseudo-label-only smoke run:
+- `--model`: VLM model name or endpoint alias; defaults to `OPENAI_MODEL` or `Qwen3-VL-32B-Instruct`.
+- `--base-url`: overrides `OPENAI_BASE_URL`.
+- `--vlm-max-tokens`: output budget for each VLM call; default is 4096. Reasoning endpoints may consume this budget before returning JSON, so increase it when necessary.
+- `--disable-thinking`: sends `chat_template_kwargs.enable_thinking=false` for compatible local Qwen endpoints.
+- `--skip-distillation`: runs pseudo-label generation and the complete reflection/refinement loop without training a student; `--source-checkpoint` is then optional.
+- `--biomedparse-checkpoint`: BiomedParse 3D checkpoint. Set `BIOMEDPARSE2D_CHECKPOINT` for native RGB 2D inference.
+- `--nnunet-env`: nnUNet environment directory; if omitted, nnUNet executables are taken from the current environment.
+- `--gpus`: comma-separated GPU IDs; default is `0`.
+
+Pseudo-label-only run:
 
 ```bash
 python Agent_Base.py \
@@ -138,7 +158,7 @@ python Agent_Base.py \
 
 ## Evaluation
 
-The agent writes accepted pseudo-labels to the constructed dataset, not test-set predictions. To evaluate an adapted student, run nnUNet inference on the held-out test split and compare predictions with ground truth:
+The agent writes accepted pseudo-labels to the constructed dataset, not test-set predictions. Run nnUNet inference on the held-out test split, then evaluate the predictions against ground truth:
 
 ```bash
 python scripts/evaluate.py \
@@ -148,69 +168,50 @@ python scripts/evaluate.py \
   --output evaluation.json
 ```
 
-The script reports per-case and per-class Dice and ASD (in millimetres for NIfTI images, using the image spacing). Cases where both prediction and ground truth are empty for a label are skipped; labels absent from either side are handled as documented in the paper (Dice 0 for a missed foreground, ASD N/A for an empty prediction).
+The script reports per-case and per-class Dice and ASD. NIfTI ASD is reported in millimetres using image spacing; PNG ASD uses pixel units. Predictions and ground truth must contain the same cases and matching shapes and spacing.
+
+Labels that are empty in both prediction and ground truth are skipped. A missed foreground label has Dice 0. ASD is `N/A` when either mask is empty.
 
 ## Settings and reproducibility
 
-| Setting | Value |
+| Setting | Code value |
 |---|---|
-| Default VLM | Qwen3-VL-32B-Instruct |
-| VLM temperature / maximum output tokens | 0.1 / 4096 (`--vlm-max-tokens`) |
-| Dual-expert agreement | Mean 3D Dice ≥ 0.5 → union fusion; otherwise BiomedParse only |
+| Default VLM | `Qwen3-VL-32B-Instruct` |
+| VLM temperature / maximum output tokens | `0.1` / `4096` |
+| Dual-expert agreement | Mean 3D Dice ≥ 0.5 → BiomedParse-priority merge; otherwise BiomedParse only |
 | Refinement budget | Five attempts per rejected sample after the initial assessment |
-| Source checkpoint | 500-epoch source model supplied by the caller |
+| Source checkpoint | Caller-supplied; the paper uses 500-epoch source models, but the code does not verify checkpoint epoch |
 | Student distillation | 300 epochs, Dice + Cross-Entropy loss |
-| Default GPU | 0 |
-| Initial low-contrast enhancement | CLAHE when Perception's contrast rating is ≤3; clip limit 2.0 |
+| Default GPU | `0` |
+| Initial low-contrast enhancement | CLAHE when Perception's contrast rating is ≤ 3; clip limit 2.0 |
 | CLAHE refinement default | Clip limit 3.0, grid 8×8 |
 
-Preprocessing uses the source checkpoint's network architecture, patch size, and batch size while retaining target normalization and spacing. Incompatible source weights fail explicitly. The source checkpoint determines the student architecture and parameter count; a checkpoint path alone cannot establish its training provenance.
+**Paper–code alignment:** The manuscript defines dual-expert agreement through a CoT-based structural-consistency indicator; this implementation uses mean per-label 3D Dice with a 0.5 threshold and BiomedParse-priority fusion. These are methodological differences, not merely alternative parameter settings.
 
-The paper reports 13 adaptation directions and 24 anatomical targets:
+Preprocessing uses the source checkpoint's network architecture, patch size, and batch size while retaining target normalization and spacing. Incompatible source weights fail explicitly. A checkpoint path alone does not establish its training provenance.
 
-| Group | Directions | Targets |
-|---|---|---|
-| Abdomen | AMOS MR→CT, AMOS CT→MR | 15 abdominal organs |
-| Brain | BraTS T1n→T2w, T2w→T1n, T1c→T2f, T2f→T1c | ET, TC, SNBH, RC |
-| Cardiac | CAMUS US→MR, MR→US | LV, MYO |
-| Polyp | Kvasir→CVCDB, CVCDB→Kvasir | Polyp |
-| Fundus | RIGA→BASE1, RIGA→BASE2, RIGA→BASE3 | OD, OC |
-
-The repository contains the method implementation, not a benchmark harness. Dataset download automation, baseline methods, and source-model training are not included. Exact table reproduction requires the paper's target split, source checkpoints, and VLM configuration.
 
 ## Outputs
 
-The agent returns the path of a generated `DatasetXXX_*_PARDA` under `nnUNet_raw`. It contains original target images and the accepted pseudo-labels, with `dataset.json` updated to the retained sample count. Distillation fails explicitly if no accepted samples remain.
+The agent returns the path of a generated `DatasetXXX_*_PARDA` under `nnUNet_raw`. It contains the original target images and accepted pseudo-labels, with `dataset.json` updated to the retained sample count. Distillation fails if no accepted samples remain.
 
-The result directory contains timestamped adaptation plans, logs, pseudo-label working files, visual assessment images under `reflection_check_images/`, and rejected or unassessed samples under `excluded_cases/`. Plans record criterion scores, decisions, refinement operations, attempts, retained/excluded cases, and the stopping reason. Original input images are preserved. Student preprocessing and training outputs use `nnUNet_preprocessed` and `nnUNet_results`.
-
-## Limitations
-
-- Perception and Reflection depend on the VLM endpoint; performance varies with the VLM backend and its vision quality.
-- Dual-expert agreement is computed from Dice, as described above, rather than a separate VLM consensus call.
-- Symmetry refinement uses an estimated midline; strongly oblique or asymmetric anatomy may need registration-based refinement.
-- The current pipeline assumes the required target modalities are present and does not address missing or heterogeneous modalities.
-- This is research software, not a clinical device.
+The result directory contains timestamped adaptation plans, logs, pseudo-label working files, visual assessment images under `reflection_check_images/`, and rejected or unassessed samples under `excluded_cases/`. Plans record criterion scores, decisions, refinement operations, attempts, retained/excluded cases, and the stopping reason. Student preprocessing and training outputs use `nnUNet_preprocessed` and `nnUNet_results`.
 
 ## Citation
 
-If you use this repository, please cite the paper. The metadata is also available in [CITATION.cff](CITATION.cff).
+Please cite the paper:
+
 
 ```bibtex
 @article{shi2026parda,
   title   = {PARDA: A Perceive-Act-Reflect-Distill Agent for Source-Free Unsupervised Domain Adaptation},
   author  = {Shi, Yulong and Li, Shijie and Li, Ziyi and Qi, Lin and Qi, Shouliang and Liu, Ting and Qian, Wei},
   journal = {IEEE Transactions on Medical Imaging},
-  year    = {2026}
+  year    = {2026},
+  doi     = {10.1109/TMI.2026.3744091}
 }
 ```
 
-Update the entry with the DOI and volume/pages after publication.
-
-## License
-
-Released under the MIT License; see [LICENSE](LICENSE). This license does not grant rights to third-party model weights, datasets, or backend repositories.
-
 ## Acknowledgements
 
-This implementation builds on BiomedParse, SAM3, nnUNet v2, and Qwen3-VL. Please follow the licenses and citation requirements of those projects and of the source datasets.
+This implementation builds on BiomedParse, SAM3, nnUNet v2, and OpenAI-compatible VLM endpoints. Please follow the licenses and citation requirements of those projects and of the source datasets.
